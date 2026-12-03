@@ -6392,7 +6392,17 @@ yylex1 (void)
 
                                 if (yyp + 9 >= yytext + MAXLINE)
                                 {
+                                    /* Skip the rest of the literal, or yylex() reads it again */
                                     lexerror("Line too long");
+                                    while (*p != '"' && *p != '\n' && *p != CHAR_EOF && *p != '\0')
+                                    {
+                                        if (*p == '\\' && p[1] != '\n' && p[1] != CHAR_EOF && p[1] != '\0')
+                                            p++;
+                                        p++;
+                                    }
+                                    if (*p == '"')
+                                        p++;
+                                    outp = p;
                                     return was_bytes ? bytes("", 0) : string("", 0);
                                 }
 
