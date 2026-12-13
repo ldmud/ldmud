@@ -5405,7 +5405,14 @@ telnet_neg (interactive_t *ip)
                             case EILSEQ:
                             default:
                                 /* An invalid byte sequence found. We just skip this byte. */
-                                source++;
+                                if (ip->text_prefix > 0)
+                                {
+                                    /* It is the first of the pending bytes. */
+                                    ip->text_prefix--;
+                                    memmove(ip->text, ip->text + 1, ip->text_prefix);
+                                }
+                                else
+                                    source++;
                                 continue;
                         }
                     }
