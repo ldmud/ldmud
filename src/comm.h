@@ -323,6 +323,8 @@ struct interactive_s {
 #     define TLS_HANDSHAKING  1  /* TLS is being negotiated */
 #     define TLS_ACTIVE       2  /* Session is secure */
     callback_t            *tls_cb;
+    string_t              *tls_hostname;
+      /* Hostname of the peer to check its certificate against, or NULL. */
 #endif
 };
 

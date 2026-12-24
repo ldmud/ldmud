@@ -34,3 +34,14 @@ struct to_type_options
 
     int keep_zero;
 };
+
+#ifdef USE_TLS
+
+/* Argument for tls_init_connection() efun.
+ */
+struct tls_init_connection_options
+{
+    string hostname;
+};
+
+#endif /* USE_TLS */

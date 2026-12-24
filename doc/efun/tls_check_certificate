@@ -31,6 +31,10 @@ DESCRIPTION
                          3*i + 2: array of strings with the data
                                   structure of [1]
 
+        If a hostname was given to tls_init_connection(), then result [0]
+        will also be non-zero, if the certificate was not issued for that
+        host. Without a hostname this is not checked.
+
         Note: An X509 certificate can have more than one object with
         the same name.
 
@@ -39,6 +43,7 @@ HISTORY
         LDMud 3.3.711/3.2.12 modified the behaviour to return the
         low-level API result value, and to throw an error if the connection
         is not secure.
+        LDMud 3.6.9 added the check of the hostname.
 
 SEE ALSO
         tls_init_connection(E), tls_deinit_connection(E), tls_error(E),

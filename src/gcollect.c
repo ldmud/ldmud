@@ -2360,6 +2360,8 @@ garbage_collection(void)
             clear_memory_reference(all_players[i]->tls_cb);
             clear_ref_in_callback(all_players[i]->tls_cb);
         }
+        if (all_players[i]->tls_hostname != NULL)
+            clear_string_ref(all_players[i]->tls_hostname);
 #endif
         clear_ref_in_vector(&all_players[i]->prompt, 1);
 
@@ -2570,6 +2572,8 @@ garbage_collection(void)
             note_ref(all_players[i]->tls_cb);
             count_ref_in_callback(all_players[i]->tls_cb);
         }
+        if (all_players[i]->tls_hostname != NULL)
+            count_ref_from_string(all_players[i]->tls_hostname);
 #endif
 
         if ( NULL != (ob = all_players[i]->modify_command) )

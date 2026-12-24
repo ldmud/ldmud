@@ -4,6 +4,9 @@ SYNOPSIS
         int tls_init_connection(object ob, string fun, string|object fob,
                                 mixed extra...)
         int tls_init_connection(object ob, closure fun, mixed extra...)
+        int tls_init_connection(object ob,
+                                struct tls_init_connection_options options,
+                                ...)
 
 DESCRIPTION
         tls_init_connection() tries to start a TLS secured connection to 
@@ -23,6 +26,28 @@ DESCRIPTION
             first argument will be the return code from the handshake
             (errorcode < 0 on failure, or 0 on success), followed by the
             interactive object <ob> and any <extra> arguments.
+
+        If <options> is given, any callback arguments follow after it.
+        The struct has the following member:
+
+          string hostname: The name of the server that <ob> is connected to.
+                           It is sent to the server during the handshake
+                           (Server Name Indication, SNI), so that a server
+                           with several names can choose the right
+                           certificate. Also the server's certificate is
+                           checked against this name. A mismatch does not
+                           abort the handshake, but will be reported by
+                           tls_check_certificate().
+
+                           This can also be an IP address. It will not be
+                           sent to the server then, but the certificate is
+                           checked against it.
+
+                           The name must consist of 1 to 255 ASCII characters,
+                           internationalized names must be given in their
+                           encoded form ("xn--..."). If it is 0, no name is
+                           sent or checked. It is ignored for incoming
+                           connections.
 
         If the TLS setup fails, it is not necessary to call
         tls_deinit_connection().
@@ -44,6 +69,13 @@ HISTORY
         Introduced in LDMud 3.3.474 and following, backported to 3.2.11.
         LDMud 3.2.13/3.3.713 streamlined the handling of secure connections
         during logon.
+        LDMud 3.6.9 added the <options> argument.
+
+EXAMPLES
+        /* Called in logon() after net_connect("www.example.org", 443). */
+        tls_init_connection(this_object(),
+            (<tls_init_connection_options> hostname: "www.example.org"),
+            #'tls_started);
 
 SEE ALSO
         tls_deinit_connection(E), tls_error(E), tls_query_connection_state(E),
