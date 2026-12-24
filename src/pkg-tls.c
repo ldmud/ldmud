@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <dirent.h>
+#include <string.h>
 #include <termios.h>
 
 #include "pkg-tls.h"
@@ -24,10 +25,18 @@
 #include "mstrings.h"
 #include "object.h"
 #include "sha1.h"
+#include "stdstructs.h"
+#include "structs.h"
 #include "svalue.h"
 #include "xalloc.h"
      
 #include "../mudlib/sys/tls.h"
+
+/*-------------------------------------------------------------------------*/
+
+#define TLS_MAX_HOSTNAME_LENGTH 255
+  /* The maximum length of a hostname for SNI.
+   */
 
 /*-------------------------------------------------------------------------*/
 /* Variables */
@@ -420,6 +429,9 @@ v_tls_init_connection (svalue_t *sp, int num_arg)
  *   int tls_init_connection(object ob)
  *   int tls_init_connection(object ob, string fun, string|object fob, mixed extra...)
  *   int tls_init_connection(object ob, closure fun, mixed extra...)
+ *   int tls_init_connection(object ob,
+ *                           struct tls_init_connection_options options,
+ *                           ...)
  *
  * tls_init_connection() tries to start a TLS secured connection to the
  * interactive object <ob> (or this_object() if <ob> is not given).
@@ -435,10 +447,33 @@ v_tls_init_connection (svalue_t *sp, int num_arg)
  * will be the return code from the handshake (errorcode < 0 on failure,
  * or 0 on success), followed by the interactive object <ob> and any <extra>
  * arguments.
+ *
+ * If <options> is given, any callback arguments follow after it.
+ * The struct has the following member:
+ *
+ *   string hostname: The name of the server that <ob> is connected to.
+ *                    It is sent to the server during the handshake
+ *                    (Server Name Indication, SNI), so that a server
+ *                    with several names can choose the right
+ *                    certificate. Also the server's certificate is
+ *                    checked against this name. A mismatch does not
+ *                    abort the handshake, but will be reported by
+ *                    tls_check_certificate().
+ *
+ *                    This can also be an IP address. It will not be
+ *                    sent to the server then, but the certificate is
+ *                    checked against it.
+ *
+ *                    The name must consist of 1 to 255 ASCII characters,
+ *                    internationalized names must be given in their
+ *                    encoded form ("xn--..."). If it is 0, no name is
+ *                    sent or checked. It is ignored for incoming
+ *                    connections.
  */
 
 {
     svalue_t * argp = sp - num_arg + 1;
+    int cb_arg = 1; /* Index of the first callback argument. */
     long ret;
     object_t * obj;
     interactive_t *ip;
@@ -472,8 +507,43 @@ v_tls_init_connection (svalue_t *sp, int num_arg)
         errorf("tls_init_connection(): Interactive already has a secure "
               "connection.\n");
 
+    /* There might be a hostname from a previous failed attempt. */
+    if (ip->tls_hostname != NULL)
+    {
+        free_mstring(ip->tls_hostname);
+        ip->tls_hostname = NULL;
+    }
+
+    if (num_arg > 1 && argp[1].type == T_STRUCT)
+    {
+        struct_t *opts = argp[1].u.strct; /* The given <options>. */
+        svalue_t *hostname;               /* Its .hostname member. */
+
+        test_efun_arg_struct_type("tls_init_connection", 2, opts
+                                 , STRUCT_TLS_INIT_CONNECTION_OPTIONS);
+
+        hostname = &opts->member[STRUCT_TLS_INIT_CONNECTION_OPTIONS_HOSTNAME];
+        if (hostname->type == T_STRING)
+        {
+            string_t *str = hostname->u.str;
+
+            /* The TLS libraries expect a C string. */
+            if (mstrsize(str) == 0 || mstrsize(str) > TLS_MAX_HOSTNAME_LENGTH
+             || str->info.unicode != STRING_ASCII
+             || memchr(get_txt(str), '\0', mstrsize(str)) != NULL)
+                errorf("Bad arg 2 to tls_init_connection(): "
+                      "invalid hostname.\n");
+
+            ip->tls_hostname = ref_mstring(str);
+        } /* if (hostname given) */
+
+        free_svalue(argp+1);
+        put_number(argp+1, 0);
+        cb_arg = 2;
+    } /* if (options given) */
+
     /* Extract the callback information from the stack */
-    if (num_arg > 1)
+    if (num_arg > cb_arg)
     {
         /* Extract the callback information from the stack */
         int error_index;
@@ -483,13 +553,13 @@ v_tls_init_connection (svalue_t *sp, int num_arg)
 
         assign_eval_cost();
 
-        error_index = setup_efun_callback(&cb, argp+1, num_arg-1);
+        error_index = setup_efun_callback(&cb, argp+cb_arg, num_arg-cb_arg);
 
         if (error_index >= 0)
         {
             /* The callback values have already been removed. */
             inter_sp = sp = argp;
-            vefun_bad_arg(error_index+2, argp);
+            vefun_bad_arg(error_index+cb_arg+1, argp);
             /* NOTREACHED */
             return argp;
         }

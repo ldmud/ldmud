@@ -1,0 +1,20 @@
+NAME
+        tls_init_connection_options
+
+DEFINITION
+        struct tls_init_connection_options
+        {
+            string hostname;
+        };
+
+DESCRIPTION
+        This struct is used for passing options to the tls_init_connection()
+        efun. It is only available, if the driver was compiled with TLS
+        support.
+
+        hostname
+            The name (or IP address) of the server to connect to.
+            See tls_init_connection(E) for details.
+
+SEE ALSO
+        tls_init_connection(E)

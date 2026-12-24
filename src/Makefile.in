@@ -540,7 +540,7 @@ pkg-tls.o : ../mudlib/sys/tls.h actions.h array.h backend.h bytecode.h \
     bytecode_gen.h comm.h config.h driver.h exec.h hash.h iconv_opt.h \
     interpret.h machine.h main.h mstrings.h my-stdint.h object.h \
     pkg-gnutls.h pkg-openssl.h pkg-tls.h port.h sent.h sha1.h simulate.h \
-    strfuns.h svalue.h typedefs.h types.h xalloc.h
+    stdstructs.h strfuns.h structs.h svalue.h typedefs.h types.h xalloc.h
 
 pkg-xml2.o : ../mudlib/sys/xml.h array.h arraylist.h backend.h bytecode.h \
     bytecode_gen.h config.h driver.h exec.h hash.h iconv_opt.h interpret.h \

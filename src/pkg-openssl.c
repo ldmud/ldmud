@@ -1179,6 +1179,10 @@ tls_init_connection (interactive_t *ip)
 /* Starts a TLS secured connection to the interactive <ip>.
  * Returns a negative error code or 0 for success.
  *
+ * For outgoing connections <ip>->tls_hostname (if set) is sent to the server
+ * (SNI) and the server's certificate will be checked against it. A mismatch
+ * doesn't abort the handshake, it is reported by tls_check_certificate().
+ *
  * After a successful start tls_do_handshake will be called.
  */
 
@@ -1199,7 +1203,32 @@ tls_init_connection (interactive_t *ip)
         return -ERR_get_error();
     }
     if (ip->outgoing_conn)
+    {
         SSL_set_connect_state(session);
+
+        if (ip->tls_hostname != NULL)
+        {
+            const char *hostname = get_txt(ip->tls_hostname);
+            X509_VERIFY_PARAM *param = SSL_get0_param(session);
+
+            /* IP addresses are matched against the IP entries of
+             * the certificate and must not be sent as SNI (RFC 6066).
+             */
+            if (!X509_VERIFY_PARAM_set1_ip_asc(param, hostname))
+            {
+                /* Not an IP address, ignore any error from parsing it. */
+                ERR_clear_error();
+
+                if (!SSL_set_tlsext_host_name(session, hostname)
+                 || !X509_VERIFY_PARAM_set1_host(param, hostname, 0))
+                {
+                    int err = -ERR_get_error();
+                    SSL_free(session);
+                    return err;
+                }
+            } /* if (not an IP address) */
+        } /* if (hostname given) */
+    } /* if (outgoing connection) */
     else
     {
         SSL_set_accept_state(session);
@@ -1419,6 +1448,12 @@ tls_deinit_connection (interactive_t *ip)
         free_callback(ip->tls_cb);
         xfree(ip->tls_cb);
         ip->tls_cb = NULL;
+    }
+
+    if (ip->tls_hostname != NULL)
+    {
+        free_mstring(ip->tls_hostname);
+        ip->tls_hostname = NULL;
     }
     ip->tls_status = TLS_INACTIVE;
 } /* tls_deinit_connection() */

@@ -9,6 +9,7 @@
 
 #if defined(USE_TLS) && defined(HAS_GNUTLS)
 
+#include <arpa/inet.h>
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
@@ -1096,12 +1097,37 @@ tls_init_connection (interactive_t *ip)
 /* Starts a TLS secured connection to the interactive <ip>.
  * Returns a negative error code or 0 for success.
  *
+ * For outgoing connections <ip>->tls_hostname (if set) is sent to the server
+ * (SNI) and the server's certificate will be checked against it. A mismatch
+ * doesn't abort the handshake, it is reported by tls_check_certificate().
+ *
  * After a successful start tls_do_handshake will be called.
  */
 
 {
     initialize_tls_session(&ip->tls_session, ip->outgoing_conn);
     gnutls_transport_set_ptr(ip->tls_session, (gnutls_transport_ptr_t)(p_uint)(ip->socket));
+
+    if (ip->outgoing_conn && ip->tls_hostname != NULL)
+    {
+        const char *hostname = get_txt(ip->tls_hostname);
+        struct in6_addr addr; /* Just for checking, big enough for IPv4. */
+
+        /* IP addresses must not be sent as SNI (RFC 6066). */
+        if (inet_pton(AF_INET, hostname, &addr) != 1
+         && inet_pton(AF_INET6, hostname, &addr) != 1)
+        {
+            int err = gnutls_server_name_set(ip->tls_session, GNUTLS_NAME_DNS
+                                            , hostname
+                                            , mstrsize(ip->tls_hostname));
+            if (err < 0)
+            {
+                gnutls_deinit(ip->tls_session);
+                ip->tls_session = NULL;
+                return err;
+            }
+        } /* if (not an IP address) */
+    } /* if (hostname given) */
 
     return 0;
 } /* tls_init_connection() */
@@ -1145,6 +1171,15 @@ tls_check_certificate (interactive_t *ip, Bool more)
     {
         gnutls_x509_crt_deinit(cert);
         return v;
+    }
+
+    if (ip->outgoing_conn && ip->tls_hostname != NULL
+     && !gnutls_x509_crt_check_hostname(cert, get_txt(ip->tls_hostname)))
+    {
+        result |= GNUTLS_CERT_INVALID;
+#if GNUTLS_VERSION_NUMBER >= 0x030104
+        result |= GNUTLS_CERT_UNEXPECTED_OWNER;
+#endif
     }
 
     now = time(0);
@@ -1367,6 +1402,12 @@ tls_deinit_connection (interactive_t *ip)
         free_callback(ip->tls_cb);
         xfree(ip->tls_cb);
         ip->tls_cb = NULL;
+    }
+
+    if (ip->tls_hostname != NULL)
+    {
+        free_mstring(ip->tls_hostname);
+        ip->tls_hostname = NULL;
     }
     ip->tls_status = TLS_INACTIVE;
 } /* tls_deinit_connection() */

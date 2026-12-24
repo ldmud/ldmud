@@ -3667,6 +3667,7 @@ new_player ( object_t *ob, SOCKET_T new_socket
     new_interactive->tls_status = TLS_INACTIVE;
     new_interactive->tls_session = NULL;
     new_interactive->tls_cb = NULL;
+    new_interactive->tls_hostname = NULL;
 #endif
     new_interactive->input_handler = NULL;
     put_number(&new_interactive->prompt, 0);
